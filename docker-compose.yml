@@ -1,0 +1,221 @@
+# Wikimedia recent changes -> Kafka (Avro + Schema Registry) -> Flink SQL -> ClickHouse,
+# with OpenTelemetry, Prometheus SLO burn-rate alerts and Alertmanager. `make up` starts it.
+name: wikistream
+
+x-app: &app
+  image: wikistream/app:local
+  build:
+    context: .
+    dockerfile: docker/app/Dockerfile
+  environment: &app-env
+    KAFKA_BOOTSTRAP: kafka:9092
+    SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    CLICKHOUSE_HOST: clickhouse
+    CLICKHOUSE_USER: ${CLICKHOUSE_USER:-wiki}
+    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-wiki}
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    ALERTMANAGER_URL: http://alertmanager:9093
+    PROMETHEUS_URL: http://prometheus:9090
+    FLINK_REST_URL: http://jobmanager:8081
+
+x-flink: &flink
+  image: wikistream/flink:local
+  build:
+    context: .
+    dockerfile: docker/flink/Dockerfile
+  volumes:
+    - flink-data:/flink-data
+
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    hostname: kafka
+    ports: ["29092:29092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx1g
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:8.1.1
+    hostname: schema-registry
+    depends_on:
+      kafka: {condition: service_healthy}
+    ports: ["8081:8081"]
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: PLAINTEXT://kafka:9092
+      SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL: backward
+      SCHEMA_REGISTRY_HEAP_OPTS: -Xms256m -Xmx512m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/subjects >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # One-shot: topics, schema registration and compatibility level, ClickHouse tables.
+  init:
+    <<: *app
+    command: ["wikistream", "init"]
+    depends_on:
+      schema-registry: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+    restart: "no"
+
+  jobmanager:
+    <<: *flink
+    hostname: jobmanager
+    command: jobmanager
+    ports: ["8088:8081"]
+    environment:
+      FLINK_PROPERTIES: &flink-props |
+        jobmanager.rpc.address: jobmanager
+        jobmanager.memory.process.size: 1200m
+        taskmanager.memory.process.size: 2048m
+        taskmanager.numberOfTaskSlots: 2
+        state.checkpoints.dir: file:///flink-data/checkpoints
+        state.savepoints.dir: file:///flink-data/savepoints
+        execution.checkpointing.dir: file:///flink-data/checkpoints
+        heartbeat.timeout: 20000
+        traces.reporter.otel.factory.class: org.apache.flink.traces.otel.OpenTelemetryTraceReporterFactory
+        traces.reporter.otel.exporter.endpoint: http://otel-collector:4317
+        traces.reporter.otel.service.name: flink-wiki-windows
+        metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
+        metrics.reporter.prom.port: 9249
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/overview >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  taskmanager:
+    <<: *flink
+    hostname: taskmanager
+    command: taskmanager
+    depends_on:
+      jobmanager: {condition: service_healthy}
+    environment:
+      FLINK_PROPERTIES: *flink-props
+
+  # One-shot: submit flink/sql/windows.sql (skips if the job is already running).
+  flink-job:
+    <<: *flink
+    entrypoint: ["/opt/flink/bin/submit-job.sh"]
+    command: ["/opt/flink/sql/windows.sql"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      taskmanager: {condition: service_started}
+    environment:
+      FLINK_PROPERTIES: *flink-props
+      KAFKA_BOOTSTRAP: kafka:9092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      SOURCE_TOPIC: wiki.recentchange
+      WINDOWS_TOPIC: wiki.edits_per_minute
+      LATE_TOPIC: wiki.recentchange.late
+      WATERMARK_DELAY_S: "30"
+      WINDOW_MINUTES: "1"
+      GROUP_ID: flink-wiki-windows
+      JOB_NAME: wiki-recentchange-windows
+      DEDUP_TTL: 1 h
+      RESTORE_FROM_CHECKPOINT: ${RESTORE_FROM_CHECKPOINT:-auto}
+    restart: "no"
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.10
+    hostname: clickhouse
+    ports: ["8123:8123"]
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-wiki}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-wiki}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes: [clickhouse-data:/var/lib/clickhouse]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping | grep -q Ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  ingest:
+    <<: *app
+    command: ["wikistream", "ingest", "--source", "${SOURCE:-live}"]
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: wikistream-ingest
+      SYNTHETIC_RATE: ${SYNTHETIC_RATE:-40}
+    volumes: [./data:/data]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  slo:
+    <<: *app
+    command: ["wikistream", "slo-exporter"]
+    ports: ["8000:8000"]
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: wikistream-slo
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # One-off commands: `docker compose run --rm tools wikistream <command>` (see the Makefile).
+  tools:
+    <<: *app
+    profiles: [tools]
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: wikistream-tools
+      SLO_URL: http://slo:8000
+    volumes: [./docs/results:/app/docs/results, ./data:/data]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.141.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: [./otel/collector.yaml:/etc/otelcol/config.yaml:ro]
+    ports: ["4317:4317", "4318:4318"]
+
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.29.0
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes: [./alertmanager:/etc/alertmanager:ro]
+    ports: ["9093:9093"]
+
+  jaeger:
+    image: jaegertracing/jaeger:2.12.0
+    ports: ["16686:16686"]
+
+volumes:
+  kafka-data:
+  flink-data:
+  clickhouse-data:
+  prometheus-data:

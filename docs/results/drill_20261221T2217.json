@@ -1,0 +1,132 @@
+{
+  "drill": "flink task manager outage (stop)",
+  "passed": true,
+  "timeline": {
+    "stopped": "2026-12-21 22:17:17.653027+00:00",
+    "freshness_bad": "2026-12-21 22:18:47.701315+00:00",
+    "alert_firing": "2026-12-21 22:20:42.779609+00:00",
+    "restarted": "2026-12-21 22:21:17.762079+00:00",
+    "job_running": "2026-12-21 22:21:47.800945+00:00",
+    "fresh_again": "2026-12-21 22:22:02.810948+00:00",
+    "alert_resolved": "2026-12-21 22:22:57.843791+00:00",
+    "notified": "2026-12-21 22:20:44.685000+00:00"
+  },
+  "durations_s": {
+    "outage (stopped to restarted)": 240.1,
+    "detection (stopped to alert firing)": 205.1,
+    "stopped to notification": 207.0,
+    "recovery (restarted to job running)": 30.0,
+    "catch-up (restarted to fresh again)": 45.0,
+    "alert duration (firing to resolved)": 135.1
+  },
+  "restored_from": {
+    "checkpoint_id": 184,
+    "restore_timestamp": 1797891701764,
+    "is_savepoint": false,
+    "checkpoints_completed": 180
+  },
+  "completeness": {
+    "minutes": 8,
+    "expected_distinct_events": 19263,
+    "served_events": 19263,
+    "lost": 0,
+    "double_counted": 0,
+    "window_rows_reemitted_after_restore": 0
+  },
+  "per_minute": [
+    {
+      "minute": "2026-12-21 22:15:00",
+      "expected": 2377,
+      "served": 2377,
+      "window_rows_emitted": 18,
+      "windows": 18
+    },
+    {
+      "minute": "2026-12-21 22:16:00",
+      "expected": 2418,
+      "served": 2418,
+      "window_rows_emitted": 17,
+      "windows": 17
+    },
+    {
+      "minute": "2026-12-21 22:17:00",
+      "expected": 2369,
+      "served": 2369,
+      "window_rows_emitted": 18,
+      "windows": 18
+    },
+    {
+      "minute": "2026-12-21 22:18:00",
+      "expected": 2420,
+      "served": 2420,
+      "window_rows_emitted": 18,
+      "windows": 18
+    },
+    {
+      "minute": "2026-12-21 22:19:00",
+      "expected": 2445,
+      "served": 2445,
+      "window_rows_emitted": 18,
+      "windows": 18
+    },
+    {
+      "minute": "2026-12-21 22:20:00",
+      "expected": 2404,
+      "served": 2404,
+      "window_rows_emitted": 18,
+      "windows": 18
+    },
+    {
+      "minute": "2026-12-21 22:21:00",
+      "expected": 2385,
+      "served": 2385,
+      "window_rows_emitted": 16,
+      "windows": 16
+    },
+    {
+      "minute": "2026-12-21 22:22:00",
+      "expected": 2445,
+      "served": 2445,
+      "window_rows_emitted": 18,
+      "windows": 18
+    }
+  ],
+  "alert_notifications": [
+    {
+      "at": "2026-12-21 22:19:32.272000",
+      "status": "firing",
+      "alert": "FlinkJobNotRunning",
+      "severity": "ticket"
+    },
+    {
+      "at": "2026-12-21 22:19:41.604000",
+      "status": "firing",
+      "alert": "FreshnessBudgetBurn3d",
+      "severity": "ticket"
+    },
+    {
+      "at": "2026-12-21 22:20:44.685000",
+      "status": "firing",
+      "alert": "FreshnessBudgetBurnFast",
+      "severity": "page"
+    },
+    {
+      "at": "2026-12-21 22:21:11.603000",
+      "status": "firing",
+      "alert": "FreshnessBudgetBurn6h",
+      "severity": "page"
+    },
+    {
+      "at": "2026-12-21 22:22:02.261000",
+      "status": "resolved",
+      "alert": "FlinkJobNotRunning",
+      "severity": "ticket"
+    },
+    {
+      "at": "2026-12-21 22:23:14.690000",
+      "status": "resolved",
+      "alert": "FreshnessBudgetBurnFast",
+      "severity": "page"
+    }
+  ]
+}

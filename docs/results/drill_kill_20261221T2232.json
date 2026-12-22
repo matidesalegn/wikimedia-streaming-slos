@@ -1,0 +1,74 @@
+{
+  "drill": "flink task manager outage (kill)",
+  "passed": true,
+  "timeline": {
+    "stopped": "2026-12-21 22:32:30.691264+00:00",
+    "freshness_bad": null,
+    "alert_firing": null,
+    "restarted": "2026-12-21 22:33:30.805799+00:00",
+    "job_running": "2026-12-21 22:33:50.836661+00:00",
+    "fresh_again": "2026-12-21 22:33:50.841727+00:00",
+    "alert_resolved": null,
+    "notified": null
+  },
+  "durations_s": {
+    "outage (stopped to restarted)": 60.1,
+    "detection (stopped to alert firing)": null,
+    "stopped to notification": null,
+    "recovery (restarted to job running)": 20.0,
+    "catch-up (restarted to fresh again)": 20.0,
+    "alert duration (firing to resolved)": null
+  },
+  "restored_from": {
+    "checkpoint_id": 249,
+    "restore_timestamp": 1797892427436,
+    "is_savepoint": false,
+    "checkpoints_completed": 237
+  },
+  "completeness": {
+    "minutes": 4,
+    "expected_distinct_events": 9630,
+    "served_events": 9630,
+    "lost": 0,
+    "double_counted": 0,
+    "window_rows_reemitted_after_restore": 18
+  },
+  "per_minute": [
+    {
+      "minute": "2026-12-21 22:30:00",
+      "expected": 2430,
+      "served": 2430,
+      "window_rows_emitted": 17,
+      "windows": 17
+    },
+    {
+      "minute": "2026-12-21 22:31:00",
+      "expected": 2322,
+      "served": 2322,
+      "window_rows_emitted": 36,
+      "windows": 18
+    },
+    {
+      "minute": "2026-12-21 22:32:00",
+      "expected": 2437,
+      "served": 2437,
+      "window_rows_emitted": 18,
+      "windows": 18
+    },
+    {
+      "minute": "2026-12-21 22:33:00",
+      "expected": 2441,
+      "served": 2441,
+      "window_rows_emitted": 18,
+      "windows": 18
+    }
+  ],
+  "alert_notifications": [
+    {
+      "at": "2026-12-21 22:33:41.621000",
+      "status": "resolved",
+      "alert": "FreshnessBudgetBurn6h",
+      "severity": "page"
+    }
+  ]
+}

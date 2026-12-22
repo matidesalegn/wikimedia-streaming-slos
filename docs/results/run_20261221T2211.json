@@ -1,0 +1,94 @@
+{
+  "window": {
+    "from": "2026-12-21 21:51:00+00:00",
+    "to": "2026-12-21 22:11:00+00:00",
+    "minutes": 20
+  },
+  "throughput": {
+    "distinct_events": 48034,
+    "events_per_s": 40.0,
+    "records_on_topic": 48366,
+    "wikis": 18
+  },
+  "duplicates": {
+    "copies_removed": 332,
+    "injected_duplicates": 232,
+    "replayed_after_reconnect": 100
+  },
+  "out_of_order_and_late": {
+    "out_of_order_counted_on_time": 491,
+    "injected_late": 43,
+    "late_path_events": 43,
+    "late_by_ms_p50_p95": [
+      105147,
+      169891
+    ]
+  },
+  "dead_letters": {
+    "bad_event_time": 11,
+    "missing_event_id": 12
+  },
+  "completeness": {
+    "expected": 48034,
+    "served_on_time": 47991,
+    "served_late": 43,
+    "served_total": 48034,
+    "minutes_exact": 20,
+    "minutes": 20
+  },
+  "latency_ms": {
+    "source_to_ingest_p50_p95_p99": [
+      52,
+      86,
+      94
+    ],
+    "produce_to_kafka_ack_p50_p95_p99": [
+      146.9,
+      240.0,
+      248.2
+    ],
+    "window_end_to_served_p50_p95_p99": [
+      33616,
+      35929,
+      35929
+    ],
+    "window_end_to_served_max": 35929
+  },
+  "windows": {
+    "served": 356,
+    "re_emitted": 0
+  },
+  "freshness_now": {
+    "data_age_s": 58.251866,
+    "probes_good_ratio_30m": 1.0
+  },
+  "checkpoints": {
+    "completed": 172,
+    "failed": 0,
+    "duration_ms_p50": 19.0,
+    "duration_ms_max": 101,
+    "state_size_bytes_p50": 2939202.5
+  },
+  "top_wikis": [
+    [
+      "wikidatawiki",
+      15868
+    ],
+    [
+      "commonswiki",
+      13148
+    ],
+    [
+      "enwiki",
+      8038
+    ],
+    [
+      "dewiki",
+      1587
+    ],
+    [
+      "frwiki",
+      1583
+    ]
+  ]
+}

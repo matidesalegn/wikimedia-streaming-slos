@@ -1,0 +1,111 @@
+{
+  "type": "record",
+  "name": "RecentChange",
+  "namespace": "org.wikistream.v1",
+  "doc": "One MediaWiki recent change, flattened from the Wikimedia EventStreams 'recentchange' stream (upstream JSON schema /mediawiki/recentchange/1.0.0). The contract for topic wiki.recentchange; evolve it under BACKWARD compatibility only.",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "doc": "meta.id: a UUID per event. The deduplication key."
+    },
+    {
+      "name": "dt",
+      "type": "string",
+      "doc": "Breaking on purpose: event_time renamed to dt and changed from timestamp-millis to an ISO string."
+    },
+    {
+      "name": "rc_timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "The change's own 'timestamp' (whole seconds), in milliseconds."
+    },
+    {
+      "name": "wiki",
+      "type": "string",
+      "doc": "Database name, for example enwiki or wikidatawiki."
+    },
+    {
+      "name": "server_name",
+      "type": "string",
+      "doc": "Host name, for example en.wikipedia.org."
+    },
+    {
+      "name": "change_type",
+      "type": "string",
+      "doc": "edit, new, log, categorize or external."
+    },
+    {
+      "name": "page_namespace",
+      "type": "int",
+      "doc": "MediaWiki namespace number (0 = articles)."
+    },
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "user_name",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null
+    },
+    {
+      "name": "bot",
+      "type": "boolean"
+    },
+    {
+      "name": "minor",
+      "type": [
+        "null",
+        "boolean"
+      ],
+      "default": null
+    },
+    {
+      "name": "length_old",
+      "type": [
+        "null",
+        "int"
+      ],
+      "default": null
+    },
+    {
+      "name": "length_new",
+      "type": [
+        "null",
+        "int"
+      ],
+      "default": null
+    },
+    {
+      "name": "revision_new",
+      "type": [
+        "null",
+        "long"
+      ],
+      "default": null
+    },
+    {
+      "name": "ingested_at",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the ingest service received the event."
+    },
+    {
+      "name": "source_cursor",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "The SSE event id (topic, partition and offset or timestamp), used to resume the stream."
+    }
+  ]
+}

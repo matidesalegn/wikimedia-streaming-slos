@@ -1,0 +1,77 @@
+# Error ratios per SLO over every window the burn-rate alerts use.
+# Generated shape, hand-kept: one rule per (SLO, window). `or vector(0)` keeps the ratio at 0
+# (not empty) before the first bad event has ever been counted.
+groups:
+  - name: slo-recording
+    interval: 15s
+    rules:
+      - record: slo:freshness:error_ratio_rate1m
+        expr: |
+          (sum(rate(wikistream_slo_freshness_probes_total{slo="freshness",result="bad"}[1m])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_freshness_probes_total{slo="freshness"}[1m])), 1e-9)
+      - record: slo:freshness:error_ratio_rate5m
+        expr: |
+          (sum(rate(wikistream_slo_freshness_probes_total{slo="freshness",result="bad"}[5m])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_freshness_probes_total{slo="freshness"}[5m])), 1e-9)
+      - record: slo:freshness:error_ratio_rate10m
+        expr: |
+          (sum(rate(wikistream_slo_freshness_probes_total{slo="freshness",result="bad"}[10m])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_freshness_probes_total{slo="freshness"}[10m])), 1e-9)
+      - record: slo:freshness:error_ratio_rate30m
+        expr: |
+          (sum(rate(wikistream_slo_freshness_probes_total{slo="freshness",result="bad"}[30m])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_freshness_probes_total{slo="freshness"}[30m])), 1e-9)
+      - record: slo:freshness:error_ratio_rate1h
+        expr: |
+          (sum(rate(wikistream_slo_freshness_probes_total{slo="freshness",result="bad"}[1h])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_freshness_probes_total{slo="freshness"}[1h])), 1e-9)
+      - record: slo:freshness:error_ratio_rate6h
+        expr: |
+          (sum(rate(wikistream_slo_freshness_probes_total{slo="freshness",result="bad"}[6h])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_freshness_probes_total{slo="freshness"}[6h])), 1e-9)
+      - record: slo:freshness:error_ratio_rate3d
+        expr: |
+          (sum(rate(wikistream_slo_freshness_probes_total{slo="freshness",result="bad"}[3d])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_freshness_probes_total{slo="freshness"}[3d])), 1e-9)
+      - record: slo:completeness:error_ratio_rate1m
+        expr: |
+          (sum(rate(wikistream_slo_completeness_events_total{slo="completeness",result="bad"}[1m])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_completeness_events_total{slo="completeness"}[1m])), 1e-9)
+      - record: slo:completeness:error_ratio_rate5m
+        expr: |
+          (sum(rate(wikistream_slo_completeness_events_total{slo="completeness",result="bad"}[5m])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_completeness_events_total{slo="completeness"}[5m])), 1e-9)
+      - record: slo:completeness:error_ratio_rate10m
+        expr: |
+          (sum(rate(wikistream_slo_completeness_events_total{slo="completeness",result="bad"}[10m])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_completeness_events_total{slo="completeness"}[10m])), 1e-9)
+      - record: slo:completeness:error_ratio_rate30m
+        expr: |
+          (sum(rate(wikistream_slo_completeness_events_total{slo="completeness",result="bad"}[30m])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_completeness_events_total{slo="completeness"}[30m])), 1e-9)
+      - record: slo:completeness:error_ratio_rate1h
+        expr: |
+          (sum(rate(wikistream_slo_completeness_events_total{slo="completeness",result="bad"}[1h])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_completeness_events_total{slo="completeness"}[1h])), 1e-9)
+      - record: slo:completeness:error_ratio_rate6h
+        expr: |
+          (sum(rate(wikistream_slo_completeness_events_total{slo="completeness",result="bad"}[6h])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_completeness_events_total{slo="completeness"}[6h])), 1e-9)
+      - record: slo:completeness:error_ratio_rate3d
+        expr: |
+          (sum(rate(wikistream_slo_completeness_events_total{slo="completeness",result="bad"}[3d])) or vector(0))
+          /
+          clamp_min(sum(rate(wikistream_slo_completeness_events_total{slo="completeness"}[3d])), 1e-9)

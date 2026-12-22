@@ -1,0 +1,14 @@
+:ok
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797883390581}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"uri": "https://ar.wikipedia.org/wiki/x", "request_id": "c5f9b4b2-a751-4ebe-8d9e-acf067ff513d", "id": "8772dd7b-3bd6-4f65-8e30-eeb41a218951", "domain": "ar.wikipedia.org", "stream": "mediawiki.recentchange", "dt": "2026-12-21T20:03:10.580Z", "topic": "codfw.mediawiki.recentchange", "partition": 0, "offset": 2267796239}, "id": 355204020, "type": "categorize", "namespace": 14, "title": "تصنيف:فروع سامسونج", "comment": "[[:سامسونج SDS]] أضيفت إلى التصنيف", "timestamp": 1797883388, "user": "ExampleUserA", "bot": false, "server_url": "https://ar.wikipedia.org", "server_name": "ar.wikipedia.org", "server_script_path": "/w", "wiki": "arwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797883390581}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"uri": "https://www.wikidata.org/wiki/Q142861062", "request_id": "584f535a-2450-429e-9454-ed49327aabd0", "id": "5ec84978-651f-4867-9d4d-174ba9782fac", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange", "dt": "2026-12-21T20:03:10.607Z", "topic": "codfw.mediawiki.recentchange", "partition": 0, "offset": 2267796240}, "id": 2666882210, "type": "edit", "namespace": 0, "title": "Q142861062", "timestamp": 1797883390, "user": "ExampleUserB", "bot": false, "minor": false, "patrolled": false, "length": {"old": 480, "new": 829}, "revision": {"old": 2585377269, "new": 2585377802}, "server_url": "https://www.wikidata.org", "server_name": "www.wikidata.org", "server_script_path": "/w", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797883390581}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"uri": "https://en.wikipedia.org/wiki/Chaucer_(Southwark_ward)", "request_id": "5386f822-7b04-48e0-82b2-1dee271e6fbb", "id": "98a1f4a0-7079-4611-94cf-eb3b566dccc0", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange", "dt": "2026-12-21T20:03:10.663Z", "topic": "codfw.mediawiki.recentchange", "partition": 0, "offset": 2267796241}, "id": 2103516465, "type": "edit", "namespace": 0, "title": "Chaucer (Southwark ward)", "comment": "/* 1968 election */ ref", "timestamp": 1797883388, "user": "ExampleUserC", "bot": false, "minor": false, "length": {"old": 17498, "new": 17612}, "revision": {"old": 1392731007, "new": 1392731084}, "server_url": "https://en.wikipedia.org", "server_name": "en.wikipedia.org", "server_script_path": "/w", "wiki": "enwiki"}
+

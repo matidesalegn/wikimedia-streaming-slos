@@ -1,0 +1,22 @@
+route:
+  receiver: slo-webhook
+  group_by: [alertname, slo]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  # The slo-exporter records every firing and resolved notification in ClickHouse
+  # (ops.alert_events) so incidents have a timeline. In production this would be a
+  # pager for severity=page and a ticket queue for severity=ticket.
+  - name: slo-webhook
+    webhook_configs:
+      - url: http://slo:8000/alerts
+        send_resolved: true
+
+# A fast-burn page makes the slow-burn ticket for the same SLO redundant. Cause alerts
+# (IngestStalled, FlinkJobNotRunning, ...) are never inhibited: they say where to look.
+inhibit_rules:
+  - source_matchers: [severity="page", alertname=~".*Budget.*"]
+    target_matchers: [severity="ticket", alertname=~".*Budget.*"]
+    equal: [slo]

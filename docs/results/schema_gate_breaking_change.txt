@@ -1,0 +1,12 @@
+$ git log --oneline
+rename event_time to dt (breaking)
+v1 contract
+$ wikistream compat --register-baseline /tmp/base
+baseline  wiki.recentchange-value          id=1  (<base branch>/schemas/wiki.recentchange-value.avsc)
+BREAKING   schemas/wiki.recentchange-value.avsc -> wiki.recentchange-value (BACKWARD)
+           {errorType:'READER_FIELD_MISSING_DEFAULT_VALUE', description:'The field 'dt' at path '/fields/1' in the new schema has no default value and is missing in the old schema', additionalInfo:'dt'}
+           {oldSchemaVersion: 1}
+           {validateFields: 'false', compatibility: 'BACKWARD'}
+
+1 schema change(s) would break consumers.
+exit code: 1

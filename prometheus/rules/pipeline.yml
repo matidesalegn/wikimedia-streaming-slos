@@ -1,0 +1,28 @@
+# Cause-based alerts that point at the broken component. The SLO alerts say users are
+# affected; these say where to look first.
+groups:
+  - name: pipeline
+    rules:
+      - alert: IngestStalled
+        expr: sum(rate(wikistream_ingest_events_total{outcome="produced"}[2m])) == 0
+        for: 2m
+        labels: {severity: ticket, slo: freshness}
+        annotations:
+          summary: "No events produced to wiki.recentchange for 2 minutes (source down or blocked)"
+          runbook: docs/runbook.md#ingest
+      - alert: DeadLetterRateHigh
+        expr: |
+          sum(rate(wikistream_ingest_events_total{outcome="dlq"}[10m]))
+          / clamp_min(sum(rate(wikistream_ingest_events_total[10m])), 1e-9) > 0.01
+        for: 5m
+        labels: {severity: ticket, slo: completeness}
+        annotations:
+          summary: "More than 1% of events go to the dead-letter topic (upstream schema drift?)"
+          runbook: docs/runbook.md#dead-letters
+      - alert: FlinkJobNotRunning
+        expr: absent(flink_jobmanager_job_uptime) or max(flink_jobmanager_job_uptime) == 0
+        for: 2m
+        labels: {severity: ticket, slo: freshness}
+        annotations:
+          summary: "The Flink windows job is not running (restarting or no task slots)"
+          runbook: docs/runbook.md#flink

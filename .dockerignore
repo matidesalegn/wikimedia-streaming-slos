@@ -1,0 +1,9 @@
+data/
+.env
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+.git
+docs
+.github
+docker-compose.override.yml

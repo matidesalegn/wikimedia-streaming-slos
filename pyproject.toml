@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wikistream"
+version = "0.1.0"
+description = "Wikimedia recent changes on Kafka, Schema Registry and Flink SQL, with OpenTelemetry and SLO burn-rate alerts"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Matiwos Desalegn"}]
+requires-python = ">=3.11"
+dependencies = [
+  "confluent-kafka[avro,schemaregistry]>=2.12",
+  "httpx>=0.27",
+  "clickhouse-connect>=0.8",
+  "opentelemetry-sdk>=1.30",
+  "opentelemetry-exporter-otlp-proto-http>=1.30",
+]
+
+[project.optional-dependencies]
+report = ["matplotlib>=3.9"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+wikistream = "wikistream.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "N", "BLE"]
+ignore = ["S101", "S311", "S608"]  # asserts in tests; random is for synthetic data; SQL built from constants
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs the docker compose stack running (make up)"]
+addopts = "-m 'not integration'"

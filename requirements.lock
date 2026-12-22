@@ -1,0 +1,10 @@
+# Direct dependencies, pinned to the versions the measured runs used.
+confluent-kafka[avro,schemaregistry]==2.16.2
+fastavro==1.14.0
+httpx==0.29.0
+clickhouse-connect==1.14.0
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2
+matplotlib==3.11.2
+pytest==9.2.0
+pyyaml==6.0.3

@@ -1,0 +1,96 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with:
+          args: check src tests
+      - name: shellcheck
+        run: shellcheck docker/flink/submit-job.sh
+      - name: promtool (alert and recording rules)
+        run: docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.8.0 check config /etc/prometheus/prometheus.yml
+      - name: amtool (Alertmanager config)
+        run: docker run --rm -v "$PWD/alertmanager:/etc/alertmanager:ro" --entrypoint amtool prom/alertmanager:v0.29.0 check-config /etc/alertmanager/alertmanager.yml
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.lock && pip install --no-deps -e .
+      - run: pytest -q
+
+  # The schema gate. The base branch's schemas are what is deployed: register them in a
+  # real Schema Registry, then ask it whether this commit's schemas are BACKWARD
+  # compatible. A breaking change to schemas/*.avsc fails this job, and the PR with it.
+  schema-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.lock && pip install --no-deps -e .
+      - name: Start Kafka and Schema Registry
+        run: docker compose up -d --wait kafka schema-registry
+      - name: Base branch schemas (what is deployed)
+        run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null; then BASE="HEAD~1"; fi
+          mkdir -p /tmp/base
+          if ! git cat-file -e "$BASE" 2>/dev/null; then
+            echo "first commit: nothing deployed yet, the current schemas are the baseline"
+            cp schemas/*.avsc /tmp/base/ && exit 0
+          fi
+          for f in $(git ls-tree --name-only "$BASE" schemas/ | grep '\.avsc$'); do
+            git show "$BASE:$f" > "/tmp/base/$(basename "$f")"
+          done
+          ls -l /tmp/base
+      - name: Gate this commit's schemas
+        run: wikistream compat --register-baseline /tmp/base
+      - name: Prove the gate - v2 (optional field) must pass
+        run: wikistream compat schemas/evolution/v2-add-optional-field.avsc --subject wiki.recentchange-value
+      - name: Prove the gate - v3 (renamed field) must be rejected
+        run: wikistream compat schemas/evolution/v3-breaking-rename.avsc --subject wiki.recentchange-value --expect-incompatible
+
+  # The whole stack on the synthetic source, then the acceptance scenario: duplicates,
+  # out-of-order, late and invalid events must land exactly where they should.
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [unit, schema-gate]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: docker compose build init jobmanager
+      - name: Start the stack (synthetic source)
+        run: make up-synthetic
+      - name: Wait for the first windows
+        run: |
+          for i in $(seq 1 60); do
+            n=$(curl -s -u wiki:wiki localhost:8123 --data-binary "SELECT count() FROM wiki.edits_per_minute" || echo 0)
+            [ "${n:-0}" -gt 0 ] && echo "windows: $n" && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Acceptance scenario
+        run: make scenario
+      - name: Live feed smoke test (500 real events from Wikimedia EventStreams)
+        run: docker compose run --rm --no-deps tools wikistream ingest --source live --max-events 500
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 200

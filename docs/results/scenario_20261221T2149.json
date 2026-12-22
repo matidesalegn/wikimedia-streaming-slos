@@ -1,0 +1,96 @@
+{
+  "run_id": "319c296b793b",
+  "minute": "2026-12-21 21:49:00+00:00",
+  "passed": true,
+  "checks": {
+    "on_time": {
+      "expected": 6,
+      "seen": 6,
+      "ok": true
+    },
+    "late": {
+      "expected": 1,
+      "seen": 1,
+      "ok": true
+    },
+    "served": {
+      "expected": 7,
+      "seen": 7,
+      "ok": true
+    },
+    "raw_copies": {
+      "expected": 10,
+      "seen": 10,
+      "ok": true
+    },
+    "raw_distinct": {
+      "expected": 7,
+      "seen": 7,
+      "ok": true
+    },
+    "dead_letters": {
+      "expected": 1,
+      "seen": 1,
+      "ok": true
+    }
+  },
+  "window_emissions": 1,
+  "finished_at": "2026-12-21 21:51:42.150245+00:00",
+  "sent": [
+    {
+      "at": "2026-12-21T21:49:05.016656+00:00",
+      "label": "on_time",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:49:06.004282+00:00",
+      "label": "on_time",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:49:07.001779+00:00",
+      "label": "on_time",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:49:08.001833+00:00",
+      "label": "on_time",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:49:09.001838+00:00",
+      "label": "on_time",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:49:12.002302+00:00",
+      "label": "duplicate",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:49:12.501787+00:00",
+      "label": "duplicate",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:49:20.004939+00:00",
+      "label": "invalid",
+      "outcome": "dlq"
+    },
+    {
+      "at": "2026-12-21T21:50:15.001373+00:00",
+      "label": "out_of_order",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:51:30.002025+00:00",
+      "label": "late",
+      "outcome": "produced"
+    },
+    {
+      "at": "2026-12-21T21:51:32.001737+00:00",
+      "label": "duplicate_late",
+      "outcome": "produced"
+    }
+  ]
+}

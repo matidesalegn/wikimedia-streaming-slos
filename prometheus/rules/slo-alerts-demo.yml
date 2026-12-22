@@ -1,0 +1,57 @@
+# DEMO profile: the production alert shape with windows compressed so a drill on a laptop
+# fires in minutes (production 1h/5m becomes 10m/1m). Same objectives, same burn rates.
+groups:
+  - name: slo-burn-rate-demo
+    rules:
+      - alert: FreshnessBudgetBurnFast
+        expr: |
+          slo:freshness:error_ratio_rate10m > (14.4 * 0.01)
+          and
+          slo:freshness:error_ratio_rate1m > (14.4 * 0.01)
+        labels:
+          severity: page
+          slo: freshness
+          profile: demo
+        annotations:
+          summary: "Per-minute edit counts are going stale: freshness error budget burning 14.4x"
+          burn_rate: "14.4x over 10m and 1m"
+          runbook: docs/runbook.md#freshness
+      - alert: FreshnessBudgetBurnSlow
+        expr: |
+          slo:freshness:error_ratio_rate1h > (6 * 0.01)
+          and
+          slo:freshness:error_ratio_rate5m > (6 * 0.01)
+        labels:
+          severity: ticket
+          slo: freshness
+          profile: demo
+        annotations:
+          summary: "Freshness error budget burning 6x"
+          burn_rate: "6x over 1h and 5m"
+          runbook: docs/runbook.md#freshness
+      - alert: CompletenessBudgetBurnFast
+        expr: |
+          slo:completeness:error_ratio_rate10m > (14.4 * 0.001)
+          and
+          slo:completeness:error_ratio_rate1m > (14.4 * 0.001)
+        labels:
+          severity: page
+          slo: completeness
+          profile: demo
+        annotations:
+          summary: "Served counts are missing events: completeness error budget burning 14.4x"
+          burn_rate: "14.4x over 10m and 1m"
+          runbook: docs/runbook.md#completeness
+      - alert: CompletenessBudgetBurnSlow
+        expr: |
+          slo:completeness:error_ratio_rate1h > (6 * 0.001)
+          and
+          slo:completeness:error_ratio_rate5m > (6 * 0.001)
+        labels:
+          severity: ticket
+          slo: completeness
+          profile: demo
+        annotations:
+          summary: "Completeness error budget burning 6x"
+          burn_rate: "6x over 1h and 5m"
+          runbook: docs/runbook.md#completeness
