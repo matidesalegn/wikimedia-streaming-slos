@@ -115,8 +115,8 @@ the minute in ClickHouse from `wiki.recentchange_raw`.
    `SELECT reason, count(), any(detail), any(raw) FROM wiki.recentchange_dlq WHERE received_at > now() - INTERVAL 1 HOUR GROUP BY reason`
 2. `unknown_type`, `bad_type`, `missing_*`: the upstream schema changed (a new change type,
    a field moved). Decide whether the contract needs a new optional field; change
-   `schemas/wiki.recentchange-value.avsc` under BACKWARD rules (CI checks it), register it
-   with `wikistream init`, then deploy the ingest mapping.
+   `schemas/wiki.recentchange-value.avsc` under BACKWARD rules (`wikistream compat` checks
+   it), register it with `wikistream init`, then deploy the ingest mapping.
 3. `avro_serialization`: the producer's schema does not match the registered one (a deploy
    with an unregistered schema). Register it, or roll the producer back.
 4. Dead letters keep the raw event, so they can be fixed and replayed onto the main topic.

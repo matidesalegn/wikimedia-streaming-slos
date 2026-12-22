@@ -4,8 +4,8 @@ By Matiwos Desalegn ([matidata.ethioneural.com](https://matidata.ethioneural.com
 
 Every edit on every Wikimedia wiki, as it happens, through a streaming pipeline that is run
 the way a production one should be: an Avro contract in a Schema Registry with a
-compatibility gate in CI, a Flink SQL job that handles duplicates, out-of-order and late
-events explicitly, an idempotent sink, OpenTelemetry traces and metrics, and two SLOs
+compatibility gate for schema changes, a Flink SQL job that handles duplicates, out-of-order
+and late events explicitly, an idempotent sink, OpenTelemetry traces and metrics, and two SLOs
 (freshness and completeness) with multiwindow burn-rate alerts and a written runbook that an
 outage drill follows end to end.
 
@@ -111,16 +111,17 @@ flowchart LR
 | ClickHouse | http://localhost:8123/play (wiki / wiki) |
 | Schema Registry | http://localhost:8081/subjects |
 
-## The contract and the gate in CI
+## The contract and the schema gate
 
 `schemas/wiki.recentchange-value.avsc` is the contract for the source topic. The registry
 enforces **BACKWARD** compatibility, and the producer runs with auto-registration off, so
 only `wikistream init` (from the main branch) can put a new schema in front of consumers.
 
-The `schema-gate` CI job starts Kafka and a real Schema Registry, registers the base
-branch's schemas (what is deployed), and asks the registry whether this commit's schemas are
-compatible. A breaking change fails the job. Reproduced locally on a commit that renames
-`event_time` to `dt` (`docs/results/schema_gate_breaking_change.txt`):
+The `schema-gate` job in the CI workflow is written to start Kafka and a real Schema Registry,
+register the base branch's schemas (what is deployed), and ask the registry whether this
+commit's schemas are compatible. The workflow has not run on GitHub yet, so the evidence here is
+local: the same command, on a commit that renames `event_time` to `dt`, fails
+(`docs/results/schema_gate_breaking_change.txt`):
 
 ```
 $ wikistream compat --register-baseline <base branch>/schemas
@@ -131,7 +132,7 @@ BREAKING   schemas/wiki.recentchange-value.avsc -> wiki.recentchange-value (BACK
 exit code: 1
 ```
 
-The same job also proves the gate both ways on every run: `schemas/evolution/v2-add-optional-field.avsc`
+The job also checks the gate both ways: `schemas/evolution/v2-add-optional-field.avsc`
 (a new optional field with a default) must pass, and `schemas/evolution/v3-breaking-rename.avsc`
 must be rejected. `make demo-breaking` shows both against the running registry.
 
@@ -184,7 +185,7 @@ JSON a minute). So the measured runs use `SOURCE=synthetic`: the same JSON shape
 feed, run through the same mapping, validation and producer code, at 40 events a second,
 with faults injected on purpose and tagged, which gives exact ground truth. The numbers
 measure the pipeline, not Wikimedia. `make up` on a machine with internet access runs the
-live feed, and the CI end-to-end job includes a live smoke test.
+live feed. The CI end-to-end job includes a live smoke test, which has not run yet.
 
 ### Steady state: 20 minutes (`docs/results/run_20261221T2211.md`)
 
@@ -260,7 +261,7 @@ one minute, which is how the second bug in section 7 of the decisions was found.
 
 ### Schema gate
 
-See "The contract and the gate in CI" above: the registry rejected the renamed field with
+See "The contract and the schema gate" above: the registry rejected the renamed field with
 `READER_FIELD_MISSING_DEFAULT_VALUE` and the command exited 1.
 
 ## Running it
@@ -292,8 +293,9 @@ Behind a TLS-inspecting proxy, build the app image with the proxy's CA as a buil
   records, v3 cannot), and cross-checks between the Flink SQL, compose file, ClickHouse DDL
   and alert rules.
 - `make scenario`: the acceptance test, through the running stack.
-- CI (`.github/workflows/ci.yml`): lint (ruff, shellcheck, promtool, amtool), unit tests, the
-  schema gate, and an end-to-end job that starts the stack, runs the acceptance scenario and
+- CI (`.github/workflows/ci.yml`), set up but not run on GitHub yet; lint, the unit tests and the
+  acceptance scenario passed locally. It covers lint (ruff, shellcheck, promtool, amtool), unit
+  tests, the schema gate, and an end-to-end job that starts the stack, runs the acceptance scenario and
   a live-feed smoke test of 500 real events.
 
 ## Repository layout

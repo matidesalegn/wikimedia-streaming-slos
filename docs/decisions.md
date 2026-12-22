@@ -16,7 +16,8 @@ through the same mapping, validation and producer code. The synthetic source als
 faults on purpose and tags each record with a Kafka header (`wikistream-fault`), which gives
 ground truth no live feed can: every duplicate, out-of-order, late and invalid event is
 known, so the counts in ClickHouse can be checked exactly. `SOURCE=live` is the default and
-the CI end-to-end job runs a live smoke test; `make capture` records the live feed for
+the CI end-to-end job is written to run a live smoke test (the workflow has not run on GitHub
+yet); `make capture` records the live feed for
 `SOURCE=replay`.
 
 ## 2. The contract: Avro in a Schema Registry, BACKWARD, producers cannot register
@@ -32,7 +33,7 @@ the CI end-to-end job runs a live smoke test; `make capture` records the live fe
 - The producer runs with `auto.register.schemas=false`. Only `wikistream init` (from the main
   branch's `schemas/`) registers, so a producer built with an unreviewed schema fails to
   serialize and its events go to the dead-letter topic instead of reaching consumers.
-- The gate in CI asks a real Schema Registry, not a re-implementation of the rules: register
+- The schema gate asks a real Schema Registry, not a re-implementation of the rules: register
   the base branch's schemas, then `POST /compatibility/subjects/<subject>/versions/latest`
   with the pull request's. `docs/results/schema_gate_breaking_change.txt` is the output on a
   commit that renames `event_time`.
