@@ -21,6 +21,10 @@ things: the numbers are recent, and the numbers are right.
   correct data as missing.
 - **Over-counting is bad too.** A minute that serves more events than were ingested (double
   counting after a replay) scores the excess as bad events (`slo.completeness`).
+- **A table nobody can read is stale.** When ClickHouse does not answer, the probe counts as bad.
+  Otherwise a full outage of the serving store would leave no probes, and no page.
+  The alert history is in ClickHouse too. During such an outage the page is in Prometheus,
+  Alertmanager and the log of `slo`, and reaches `ops.alert_events` once ClickHouse is back.
 - **No data is not stale data.** Before the first window exists the freshness probe records
   nothing, so a fresh install does not burn budget.
 
@@ -47,6 +51,6 @@ expression stays one line and the dashboards use the same numbers.
 ## Cause alerts
 
 SLO alerts say users are affected; `prometheus/rules/pipeline.yml` says where to look:
-`IngestStalled`, `DeadLetterRateHigh`, `FlinkJobNotRunning`. They are tickets and are never
+`IngestStalled`, `SloProbesMissing`, `DeadLetterRateHigh`, `FlinkJobNotRunning`. They are tickets and are never
 inhibited. Only the slow-burn SLO ticket is inhibited while the fast-burn page for the same
 SLO is firing, since it adds nothing.

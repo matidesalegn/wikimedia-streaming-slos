@@ -96,10 +96,11 @@ def eligible_minutes(last_done: datetime | None, now: datetime, delay_s: int = C
     return minutes
 
 
+# No time filter: with one, the table looks empty once an outage outlives it, probes stop being
+# scored and the alert resolves on its own.
 FRESHNESS_SQL = """
 SELECT max(window_end) AS newest_end, count() AS windows
 FROM wiki.edits_per_minute
-WHERE window_start >= now() - INTERVAL 1 DAY
 """
 
 COMPLETENESS_SQL = """

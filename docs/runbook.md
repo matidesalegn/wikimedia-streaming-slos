@@ -36,7 +36,8 @@ old numbers.
    timeout, so check for a partition with old event times (a replayed capture, a clock skew).
 4. Is ClickHouse consuming? `SELECT max(arrived_at) FROM wiki.edits_per_minute` against
    `SELECT max(window_end) FROM wiki.edits_per_minute`, and `docker compose logs clickhouse`
-   for Kafka engine errors (schema registry unreachable, Avro decode errors).
+   for Kafka engine errors (schema registry unreachable, Avro decode errors). If ClickHouse does
+   not answer at all, start it with `docker compose up -d clickhouse`. It reads on from Kafka.
 
 **Fix and verify:** apply the fix for the failing component. Then watch `curl localhost:8000/sli`:
 `data_age_s` falls below 150 once the job has caught up with the Kafka backlog (it replays
@@ -102,10 +103,31 @@ the minute in ClickHouse from `wiki.recentchange_raw`.
 1. `docker compose logs --tail 50 ingest`. With `SOURCE=live`, look for HTTP errors from
    stream.wikimedia.org (429 means too many connections from this IP; 403 means blocked
    by a network policy) and for reconnect loops.
-2. The ingest service resumes the stream with `Last-Event-ID` after any disconnect, so a
-   short outage loses nothing that Wikimedia still retains (EventStreams keeps about 7 days).
-   Events re-sent around the cut are removed by the Flink job's deduplication.
-3. `docker compose restart ingest` if the process is stuck.
+2. The ingest service resumes the stream with `Last-Event-ID` after any disconnect, and saves
+   that position in `data/ingest_cursor.json` every 5 seconds, once Kafka has the events. So an
+   outage or a restart of up to 24 hours loses nothing that Wikimedia still retains
+   (EventStreams keeps about 7 days). After a longer stop it starts at the live edge and logs the
+   size of the gap. Events re-sent around the cut are removed by the Flink job's deduplication,
+   which remembers an event for 1 hour (`DEDUP_TTL`). After a crash and a stop of more than an
+   hour, up to about 5 seconds of events can therefore be counted twice, in minutes that were
+   already scored. The completeness query below finds them.
+   While ingest catches up, freshness stays bad and the page keeps firing: every event older than
+   30 seconds takes the late path, and the probe reads the on-time table. The totals of the gap
+   come back in `wiki.edits_per_minute_corrected`. Its split by type, bots, users and bytes does
+   not, because late events are only counted.
+3. `docker compose restart ingest` if the process is stuck. The log says `resuming the stream`.
+4. The completeness SLO compares with the events that were ingested, so it cannot see events
+   that ingest never read. A gap shows as quiet minutes in `wiki.recentchange_raw`.
+
+## slo-probes
+
+**Alert:** `SloProbesMissing` (ticket).
+
+No probe has been scored for 5 minutes, so the burn-rate alerts cannot fire whatever happens.
+
+1. `docker compose ps slo otel-collector` and `docker compose logs --tail 50 slo`.
+2. `curl -s localhost:8000/sli`: `probes` should grow by one every 15 seconds.
+3. Right after a first start this is normal until the first window is served.
 
 ## dead-letters
 
@@ -117,9 +139,12 @@ the minute in ClickHouse from `wiki.recentchange_raw`.
    a field moved). Decide whether the contract needs a new optional field; change
    `schemas/wiki.recentchange-value.avsc` under BACKWARD rules (`wikistream compat` checks
    it), register it with `wikistream init`, then deploy the ingest mapping.
-3. `avro_serialization`: the producer's schema does not match the registered one (a deploy
+3. `mapping_error`: an event the mapping code cannot handle, with the Python error in `detail`. It
+   goes here instead of stopping ingest, which would read it again after every restart. Add the
+   case to `events.to_record` with its own reason.
+4. `avro_serialization`: the producer's schema does not match the registered one (a deploy
    with an unregistered schema). Register it, or roll the producer back.
-4. Dead letters keep the raw event, so they can be fixed and replayed onto the main topic.
+5. Dead letters keep the raw event, so they can be fixed and replayed onto the main topic.
 
 ## After any incident
 
@@ -128,5 +153,7 @@ settled (5 minutes after the last affected minute): run the completeness query a
 time range. `make drill` (graceful stop, alert must fire and resolve) and `make drill-kill`
 (SIGKILL the moment windows are written, so Flink must re-emit them) do this automatically
 and write the result to `docs/results/`.
+If ClickHouse was down, `ops.alert_events` got the page only afterwards: `received_at` is when it was
+stored, `starts_at` is when it fired, and `docker compose logs slo` has it from the first minute.
 Write down the timeline (detected, acknowledged, mitigated, resolved) and the budget spent:
 `1 - avg_over_time(slo:freshness:error_ratio_rate1m[30d])` against the 99% objective.

@@ -4,12 +4,22 @@ groups:
   - name: pipeline
     rules:
       - alert: IngestStalled
-        expr: sum(rate(wikistream_ingest_events_total{outcome="produced"}[2m])) == 0
+        # `or vector(0)`: a few minutes after ingest dies its series disappear, and an empty sum
+        # would resolve the alert while nothing is being ingested.
+        expr: (sum(rate(wikistream_ingest_events_total{outcome="produced"}[2m])) or vector(0)) == 0
         for: 2m
         labels: {severity: ticket, slo: freshness}
         annotations:
           summary: "No events produced to wiki.recentchange for 2 minutes (source down or blocked)"
           runbook: docs/runbook.md#ingest
+      - alert: SloProbesMissing
+        # The burn-rate alerts divide by the number of probes. With no probes they read 0% errors.
+        expr: (sum(rate(wikistream_slo_freshness_probes_total[5m])) or vector(0)) == 0
+        for: 5m
+        labels: {severity: ticket, slo: freshness}
+        annotations:
+          summary: "No freshness probes for 5 minutes: the SLO alerts are blind (exporter or collector down)"
+          runbook: docs/runbook.md#slo-probes
       - alert: DeadLetterRateHigh
         expr: |
           sum(rate(wikistream_ingest_events_total{outcome="dlq"}[10m]))

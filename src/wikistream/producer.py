@@ -82,7 +82,8 @@ class RecordProducer:
 
     def send_dlq(self, payload: bytes, reason: str, detail: str, source: str,
                  headers: dict[str, str] | None = None) -> None:
-        carrier = {"error.reason": reason, "error.detail": detail[:500], "source": source}
+        detail = detail[:500].encode("utf-8", "backslashreplace").decode()
+        carrier = {"error.reason": reason, "error.detail": detail, "source": source}
         carrier.update(headers or {})
         self._produce(self.settings.topics.dlq, None, payload, carrier)
 
@@ -102,9 +103,10 @@ class RecordProducer:
 
 
 def raw_bytes(raw: Any) -> bytes:
-    if isinstance(raw, dict) and "_unparseable" in raw:
-        return str(raw["_unparseable"]).encode()
-    return json.dumps(raw, ensure_ascii=False).encode()
+    """The event for the dead letters. Half a surrogate pair has no UTF-8 form, so it stays escaped."""
+    text = str(raw["_unparseable"]) if isinstance(raw, dict) and "_unparseable" in raw \
+        else json.dumps(raw, ensure_ascii=False)
+    return text.encode("utf-8", "backslashreplace")
 
 
 __all__ = ["RecordProducer", "SerializationError", "raw_bytes"]

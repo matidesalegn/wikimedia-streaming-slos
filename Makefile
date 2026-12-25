@@ -25,8 +25,9 @@ up-synthetic:  ## Start everything on the offline synthetic source
 down:  ## Stop (keeps Kafka, ClickHouse and Prometheus data)
 	$(DC) down
 
-reset:  ## Stop and delete all data volumes
+reset:  ## Stop and delete all data volumes and the saved stream position
 	$(DC) down -v
+	rm -f data/ingest_cursor.json
 
 status:  ## Job state, SLIs and firing alerts
 	@curl -s localhost:8088/jobs/overview | python3 -c "import json,sys; [print('flink job:', j['name'], j['state']) for j in json.load(sys.stdin)['jobs']]"

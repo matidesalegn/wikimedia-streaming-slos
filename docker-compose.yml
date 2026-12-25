@@ -160,6 +160,7 @@ services:
     environment:
       <<: *app-env
       OTEL_SERVICE_NAME: wikistream-ingest
+      INGEST_CURSOR_FILE: /data/ingest_cursor.json  # live source only: resume here after a restart
       SYNTHETIC_RATE: ${SYNTHETIC_RATE:-40}
     volumes: [./data:/data]
     depends_on:

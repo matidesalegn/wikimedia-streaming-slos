@@ -4,7 +4,7 @@ Every PROBE_INTERVAL_S the exporter
   - measures freshness (age of the newest per-minute row) and counts a good or bad probe,
   - scores every minute that closed COMPLETENESS_DELAY_S ago (expected vs counted events).
 Prometheus computes error ratios and burn rates from these counters (prometheus/rules).
-Alertmanager posts notifications to /alerts; they are stored in ops.alert_events.
+Alertmanager posts notifications to /alerts; they are logged and stored in ops.alert_events.
 """
 
 from __future__ import annotations
@@ -50,9 +50,21 @@ meter.create_observable_gauge("wikistream.slo.completeness.ratio", callbacks=[_g
                               description="Counted / expected events for the newest scored minute")
 
 
+def _unreadable() -> None:
+    """ClickHouse does not answer, so nobody can read the numbers. That is a bad probe, not a
+    missing one: without it the error ratio falls to 0 and the page never fires."""
+    STATE["data_age_s"] = None
+    _fresh.add(1, {"slo": "freshness", "result": "bad"})
+
+
 def probe_freshness(ch) -> None:
     with tracer.start_as_current_span("slo.probe.freshness") as span:
-        newest_end, windows = ch.query(slo.FRESHNESS_SQL).result_rows[0]
+        try:
+            newest_end, windows = ch.query(slo.FRESHNESS_SQL).result_rows[0]
+        except Exception:
+            span.set_attribute("slo.good", False)
+            _unreadable()
+            raise
         age = slo.data_age_s(newest_end, windows)
         STATE["data_age_s"] = age
         good = slo.freshness_good(age)
@@ -81,20 +93,29 @@ def score_minutes(ch) -> None:
             STATE["last_minute"] = minute
 
 
-def probe_loop(settings: Settings) -> None:
-    ch = db.client(settings)
-    while True:
-        started = time.monotonic()
-        try:
-            probe_freshness(ch)
-            score_minutes(ch)
-            STATE["probes"] += 1
-        except Exception:  # noqa: BLE001 - a failed probe must not kill the exporter
-            log.exception("probe failed")
+def probe_once(settings: Settings, ch=None):
+    """One round of probes. Returns the client to use next, or None to connect again."""
+    try:
+        if ch is None:
             try:
                 ch = db.client(settings, attempts=1)
-            except RuntimeError:
-                pass
+            except RuntimeError:  # also when ClickHouse was already down as the exporter started
+                _unreadable()
+                raise
+        probe_freshness(ch)
+        score_minutes(ch)
+        STATE["probes"] += 1
+        return ch
+    except Exception:  # noqa: BLE001 - a failed probe must not kill the exporter
+        log.exception("probe failed")
+        return None
+
+
+def probe_loop(settings: Settings) -> None:
+    ch = None
+    while True:
+        started = time.monotonic()
+        ch = probe_once(settings, ch)
         time.sleep(max(0.0, slo.PROBE_INTERVAL_S - (time.monotonic() - started)))
 
 
@@ -140,7 +161,17 @@ def make_handler(settings: Settings):
                 return
             length = int(self.headers.get("Content-Length", 0))
             payload = json.loads(self.rfile.read(length) or b"{}")
-            n = store_alerts(db.client(settings, attempts=3), payload)
+            # First the log: while ClickHouse is down it is the only place that has the page.
+            for alert in payload.get("alerts", []):
+                labels = alert.get("labels", {})
+                log.warning("%s %s (%s): %s", alert.get("status"), labels.get("alertname"), labels.get("severity"),
+                            alert.get("annotations", {}).get("summary", ""))
+            try:
+                n = store_alerts(db.client(settings, attempts=1), payload)
+            except Exception as exc:  # noqa: BLE001 - Alertmanager sends it again after any 5xx
+                log.error("notification not stored, Alertmanager will send it again: %s", exc)
+                self._send(503, {"error": "not stored"})
+                return
             log.info("alertmanager: %s %s (%d alerts)", payload.get("status"),
                      payload.get("groupLabels", {}), n)
             self._send(200, {"stored": n})

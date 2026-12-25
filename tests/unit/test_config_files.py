@@ -64,3 +64,30 @@ def test_late_split_is_deterministic_and_complementary(root):
     assert "ingested_at - INTERVAL" in body
     assert "WHERE event_time > late_bound" in body
     assert "WHERE event_time <= late_bound" in body
+
+
+def test_nothing_is_happening_alerts_survive_a_missing_series(root):
+    """`sum(...) == 0` is empty, not true, once the series are gone, and the alert resolves."""
+    rules = yaml.safe_load((root / "prometheus/rules/pipeline.yml").read_text())["groups"][0]["rules"]
+    for rule in rules:
+        if "sum(" in rule["expr"] and rule["expr"].endswith("== 0"):
+            assert "or vector(0)" in rule["expr"], rule["alert"]
+    assert {"IngestStalled", "SloProbesMissing"} <= {r["alert"] for r in rules}
+
+
+def test_every_alert_links_to_a_runbook_section(root):
+    heads = {line[3:].strip().lower().replace(" ", "-")
+             for line in (root / "docs/runbook.md").read_text().splitlines() if line.startswith("## ")}
+    for path in (root / "prometheus/rules").glob("*.yml"):
+        for group in yaml.safe_load(path.read_text())["groups"]:
+            for rule in group["rules"]:
+                if "alert" in rule:
+                    page, _, anchor = rule["annotations"]["runbook"].partition("#")
+                    assert (root / page).exists() and anchor in heads, rule["alert"]
+
+
+def test_reset_also_forgets_the_stream_position(root):
+    compose = yaml.safe_load((root / "docker-compose.yml").read_text())
+    saved = compose["services"]["ingest"]["environment"]["INGEST_CURSOR_FILE"]
+    makefile = (root / "Makefile").read_text()
+    assert f"rm -f {saved.lstrip('/')}" in makefile.split("reset:")[1]
