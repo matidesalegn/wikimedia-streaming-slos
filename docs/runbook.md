@@ -36,7 +36,8 @@ old numbers.
    timeout, so check for a partition with old event times (a replayed capture, a clock skew).
 4. Is ClickHouse consuming? `SELECT max(arrived_at) FROM wiki.edits_per_minute` against
    `SELECT max(window_end) FROM wiki.edits_per_minute`, and `docker compose logs clickhouse`
-   for Kafka engine errors (schema registry unreachable, Avro decode errors).
+   for Kafka engine errors (schema registry unreachable, Avro decode errors). If ClickHouse does
+   not answer at all, start it with `docker compose up -d clickhouse`. It reads on from Kafka.
 
 **Fix and verify:** apply the fix for the failing component. Then watch `curl localhost:8000/sli`:
 `data_age_s` falls below 150 once the job has caught up with the Kafka backlog (it replays
@@ -152,5 +153,7 @@ settled (5 minutes after the last affected minute): run the completeness query a
 time range. `make drill` (graceful stop, alert must fire and resolve) and `make drill-kill`
 (SIGKILL the moment windows are written, so Flink must re-emit them) do this automatically
 and write the result to `docs/results/`.
+If ClickHouse was down, `ops.alert_events` got the page only afterwards: `received_at` is when it was
+stored, `starts_at` is when it fired, and `docker compose logs slo` has it from the first minute.
 Write down the timeline (detected, acknowledged, mitigated, resolved) and the budget spent:
 `1 - avg_over_time(slo:freshness:error_ratio_rate1m[30d])` against the 99% objective.

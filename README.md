@@ -105,7 +105,7 @@ flowchart LR
 | `wiki.recentchange_late` | ReplacingMergeTree on event_id | late events |
 | `wiki.edits_per_minute_corrected` | view | what users query: on-time windows plus late events in their own minute |
 | `wiki.recentchange_dlq` | MergeTree | dead letters with reason |
-| `ops.alert_events` | MergeTree | every Alertmanager notification, for incident timelines |
+| `ops.alert_events` | MergeTree | Alertmanager notifications, for incident timelines. While ClickHouse is down they are only in the log of `slo` |
 
 | Service | UI |
 |---|---|
@@ -292,7 +292,7 @@ Behind a TLS-inspecting proxy, build the app image with the proxy's CA as a buil
 
 ## Tests and CI
 
-- `make test`: 51 unit tests: the mapping on six real recentchange events (one per
+- `make test`: 52 unit tests: the mapping on six real recentchange events (one per
   change type plus a bot edit), the SSE parser on the live wire format, the synthetic
   source's faults, SLO and burn-rate arithmetic, offline Avro evolution (v2 reads v1
   records, v3 cannot), a restarted ingest resuming where it stopped, and cross-checks between the Flink SQL, compose file, ClickHouse DDL

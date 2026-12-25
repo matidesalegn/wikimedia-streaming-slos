@@ -104,7 +104,9 @@ straight from the Schema Registry with no extra connector.
   into counters (good/bad), Prometheus recording rules turn counters into error ratios per
   window, and alert rules compare them with burn-rate thresholds. See `docs/slos.md`.
 - Alertmanager posts to a webhook in the SLO exporter, which stores notifications in
-  `ops.alert_events`, so an incident timeline can be rebuilt from data.
+  `ops.alert_events`, so an incident timeline can be rebuilt from data. That table shares the fate
+  of ClickHouse, so the webhook also logs each notification and answers 503 until it is stored,
+  and Alertmanager sends it again. In production the page goes to a pager outside the stack.
 
 ## 7. What the completeness SLO caught during the build
 

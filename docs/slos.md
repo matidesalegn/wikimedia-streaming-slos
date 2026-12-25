@@ -23,6 +23,8 @@ things: the numbers are recent, and the numbers are right.
   counting after a replay) scores the excess as bad events (`slo.completeness`).
 - **A table nobody can read is stale.** When ClickHouse does not answer, the probe counts as bad.
   Otherwise a full outage of the serving store would leave no probes, and no page.
+  The alert history is in ClickHouse too. During such an outage the page is in Prometheus,
+  Alertmanager and the log of `slo`, and reaches `ops.alert_events` once ClickHouse is back.
 - **No data is not stale data.** Before the first window exists the freshness probe records
   nothing, so a fresh install does not burn budget.
 

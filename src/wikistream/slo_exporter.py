@@ -4,7 +4,7 @@ Every PROBE_INTERVAL_S the exporter
   - measures freshness (age of the newest per-minute row) and counts a good or bad probe,
   - scores every minute that closed COMPLETENESS_DELAY_S ago (expected vs counted events).
 Prometheus computes error ratios and burn rates from these counters (prometheus/rules).
-Alertmanager posts notifications to /alerts; they are stored in ops.alert_events.
+Alertmanager posts notifications to /alerts; they are logged and stored in ops.alert_events.
 """
 
 from __future__ import annotations
@@ -161,7 +161,17 @@ def make_handler(settings: Settings):
                 return
             length = int(self.headers.get("Content-Length", 0))
             payload = json.loads(self.rfile.read(length) or b"{}")
-            n = store_alerts(db.client(settings, attempts=3), payload)
+            # First the log: while ClickHouse is down it is the only place that has the page.
+            for alert in payload.get("alerts", []):
+                labels = alert.get("labels", {})
+                log.warning("%s %s (%s): %s", alert.get("status"), labels.get("alertname"), labels.get("severity"),
+                            alert.get("annotations", {}).get("summary", ""))
+            try:
+                n = store_alerts(db.client(settings, attempts=1), payload)
+            except Exception as exc:  # noqa: BLE001 - Alertmanager sends it again after any 5xx
+                log.error("notification not stored, Alertmanager will send it again: %s", exc)
+                self._send(503, {"error": "not stored"})
+                return
             log.info("alertmanager: %s %s (%d alerts)", payload.get("status"),
                      payload.get("groupLabels", {}), n)
             self._send(200, {"stored": n})
