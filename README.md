@@ -176,7 +176,7 @@ operator in the job graph).
 Alerts are multiwindow, multi-burn-rate (Google SRE workbook): page at 14.4x over 1 h and
 5 min, page at 6x over 6 h and 30 min, ticket at 1x over 3 days and 6 h. A demo profile with
 the same burn rates and windows compressed 6x (10 min and 1 min) makes a drill fire in
-minutes. Cause alerts (`IngestStalled`, `DeadLetterRateHigh`, `FlinkJobNotRunning`) point at
+minutes. Cause alerts (`IngestStalled`, `SloProbesMissing`, `DeadLetterRateHigh`, `FlinkJobNotRunning`) point at
 the component. Details: [docs/slos.md](docs/slos.md); runbook: [docs/runbook.md](docs/runbook.md).
 
 ## Measured results
@@ -292,10 +292,10 @@ Behind a TLS-inspecting proxy, build the app image with the proxy's CA as a buil
 
 ## Tests and CI
 
-- `make test`: 36 unit tests: the mapping on six real recentchange events (one per
+- `make test`: 51 unit tests: the mapping on six real recentchange events (one per
   change type plus a bot edit), the SSE parser on the live wire format, the synthetic
   source's faults, SLO and burn-rate arithmetic, offline Avro evolution (v2 reads v1
-  records, v3 cannot), and cross-checks between the Flink SQL, compose file, ClickHouse DDL
+  records, v3 cannot), a restarted ingest resuming where it stopped, and cross-checks between the Flink SQL, compose file, ClickHouse DDL
   and alert rules.
 - `make scenario`: the acceptance test, through the running stack.
 - CI (`.github/workflows/ci.yml`), set up but not run on GitHub yet; lint, the unit tests and the

@@ -56,12 +56,14 @@ def parse_sse(lines: Iterable[str]) -> Iterator[SseEvent]:
 def live_events(
     url: str,
     *,
+    start: str | None = None,
     on_reconnect: Callable[[str], None] | None = None,
     max_backoff_s: float = 30.0,
     timeout_s: float = 60.0,
 ) -> Iterator[tuple[str | None, dict]]:
-    """Yield (cursor, event) from the live stream for ever, resuming after every disconnect."""
-    cursor: str | None = None
+    """Yield (cursor, event) from the live stream for ever, resuming after every disconnect.
+    `start` is a cursor saved by an earlier process (see cursor.py)."""
+    cursor = start
     backoff = 1.0
     headers = {"Accept": "text/event-stream", "User-Agent": USER_AGENT}
     while True:
@@ -77,7 +79,7 @@ def live_events(
                         continue
                     try:
                         payload = json.loads(sse.data)
-                    except json.JSONDecodeError:
+                    except ValueError:  # not JSON, or a number too long for Python to read
                         yield sse.id, {"_unparseable": sse.data}
                         continue
                     cursor = sse.id or cursor

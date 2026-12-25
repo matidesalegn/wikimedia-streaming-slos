@@ -28,8 +28,8 @@ class InvalidEvent(ValueError):  # noqa: N818 - an event, not an error type, is 
 
 
 def is_canary(raw: dict[str, Any]) -> bool:
-    meta = raw.get("meta") or {}
-    return meta.get("domain") == CANARY_DOMAIN
+    meta = raw.get("meta")
+    return isinstance(meta, dict) and meta.get("domain") == CANARY_DOMAIN
 
 
 def parse_iso_ms(value: str) -> int:
@@ -76,7 +76,7 @@ def to_record(raw: dict[str, Any], *, cursor: str | None = None, now_ms: int | N
     if not isinstance(wiki, str) or not wiki:
         raise InvalidEvent("missing_wiki")
     change_type = raw.get("type")
-    if change_type not in KNOWN_TYPES:
+    if not isinstance(change_type, str) or change_type not in KNOWN_TYPES:
         raise InvalidEvent("unknown_type", str(change_type))
     namespace = raw.get("namespace")
     if isinstance(namespace, bool) or not isinstance(namespace, int):

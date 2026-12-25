@@ -15,7 +15,7 @@ SET 'restart-strategy.exponential-delay.max-backoff' = '20s';
 SET 'restart-strategy.exponential-delay.attempts-before-reset-backoff' = '1000';
 -- A partition with no traffic must not hold the watermark back for ever.
 SET 'table.exec.source.idle-timeout' = '15s';
--- Deduplication state per event id is kept this long after the id was last seen.
+-- Deduplication state per event id is kept this long after the first copy (later copies do not extend it).
 SET 'table.exec.state.ttl' = '${DEDUP_TTL}';
 -- Event times are UTC.
 SET 'table.local-time-zone' = 'UTC';

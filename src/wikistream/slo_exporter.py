@@ -50,9 +50,21 @@ meter.create_observable_gauge("wikistream.slo.completeness.ratio", callbacks=[_g
                               description="Counted / expected events for the newest scored minute")
 
 
+def _unreadable() -> None:
+    """ClickHouse does not answer, so nobody can read the numbers. That is a bad probe, not a
+    missing one: without it the error ratio falls to 0 and the page never fires."""
+    STATE["data_age_s"] = None
+    _fresh.add(1, {"slo": "freshness", "result": "bad"})
+
+
 def probe_freshness(ch) -> None:
     with tracer.start_as_current_span("slo.probe.freshness") as span:
-        newest_end, windows = ch.query(slo.FRESHNESS_SQL).result_rows[0]
+        try:
+            newest_end, windows = ch.query(slo.FRESHNESS_SQL).result_rows[0]
+        except Exception:
+            span.set_attribute("slo.good", False)
+            _unreadable()
+            raise
         age = slo.data_age_s(newest_end, windows)
         STATE["data_age_s"] = age
         good = slo.freshness_good(age)
@@ -81,20 +93,29 @@ def score_minutes(ch) -> None:
             STATE["last_minute"] = minute
 
 
-def probe_loop(settings: Settings) -> None:
-    ch = db.client(settings)
-    while True:
-        started = time.monotonic()
-        try:
-            probe_freshness(ch)
-            score_minutes(ch)
-            STATE["probes"] += 1
-        except Exception:  # noqa: BLE001 - a failed probe must not kill the exporter
-            log.exception("probe failed")
+def probe_once(settings: Settings, ch=None):
+    """One round of probes. Returns the client to use next, or None to connect again."""
+    try:
+        if ch is None:
             try:
                 ch = db.client(settings, attempts=1)
-            except RuntimeError:
-                pass
+            except RuntimeError:  # also when ClickHouse was already down as the exporter started
+                _unreadable()
+                raise
+        probe_freshness(ch)
+        score_minutes(ch)
+        STATE["probes"] += 1
+        return ch
+    except Exception:  # noqa: BLE001 - a failed probe must not kill the exporter
+        log.exception("probe failed")
+        return None
+
+
+def probe_loop(settings: Settings) -> None:
+    ch = None
+    while True:
+        started = time.monotonic()
+        ch = probe_once(settings, ch)
         time.sleep(max(0.0, slo.PROBE_INTERVAL_S - (time.monotonic() - started)))
 
 

@@ -41,3 +41,8 @@ def test_eligible_minutes():
     later = slo.eligible_minutes(first[0], now + timedelta(minutes=3), delay_s=300)
     assert later == [datetime(2026, 12, 21, 20, m, tzinfo=UTC) for m in (5, 6, 7)]
     assert slo.eligible_minutes(later[-1], now + timedelta(minutes=3), delay_s=300) == []
+
+
+def test_freshness_is_still_scored_after_a_day_without_data():
+    """A time filter would make the table look empty, and "no data yet" is not a bad probe."""
+    assert "WHERE" not in slo.FRESHNESS_SQL

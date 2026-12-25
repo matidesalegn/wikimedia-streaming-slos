@@ -14,6 +14,7 @@ from opentelemetry import metrics
 
 from . import events
 from .config import SCHEMA_DIR, Settings
+from .cursor import CursorFile
 from .producer import RecordProducer, SerializationError, raw_bytes
 from .registry import load_schema
 
@@ -43,14 +44,15 @@ meter.create_observable_gauge("wikistream.ingest.last_event_time", callbacks=[_o
 Item = tuple[str, str | None, dict[str, Any]]  # (fault tag, cursor, raw event)
 
 
-def source_items(source: str, settings: Settings, replay_file: str | None = None) -> Iterator[Item]:
+def source_items(source: str, settings: Settings, replay_file: str | None = None,
+                 start: str | None = None) -> Iterator[Item]:
     if source == "live":
         from .sse import live_events
 
         def reconnected(reason: str) -> None:
             _reconnects.add(1, {"reason": reason})
 
-        for cursor, raw in live_events(settings.live_url, on_reconnect=reconnected):
+        for cursor, raw in live_events(settings.live_url, start=start, on_reconnect=reconnected):
             yield "", cursor, raw
     elif source == "synthetic":
         from .synthetic import synthetic_events
@@ -78,21 +80,31 @@ def replay(path: Path, speed: float = 1.0) -> Iterator[Item]:
 
 
 def process(item: Item, producer: RecordProducer, source: str) -> str:
-    """Validate and send one item. Returns the outcome label."""
+    """Validate and send one item. Returns the outcome label.
+
+    An event that breaks the mapping in a way nobody foresaw goes to the dead letters too. If it
+    stopped the service, the restart would read it again from the saved position and stop again.
+    """
     fault, cursor, raw = item
     headers = {"source": source}
     if fault:
         headers["wikistream-fault"] = fault
         _injected.add(1, {"fault": fault})
-    if isinstance(raw, dict) and events.is_canary(raw):
-        return "canary"
     try:
+        if isinstance(raw, dict) and events.is_canary(raw):
+            return "canary"
         record = events.to_record(raw, cursor=cursor)
-        producer.send(record, headers)
     except events.InvalidEvent as exc:
         producer.send_dlq(raw_bytes(raw), exc.reason, exc.detail, source, headers)
         return "dlq"
-    except SerializationError as exc:
+    except Exception as exc:  # noqa: BLE001 - the mapping reads nothing but the event, so the event is at fault
+        log.exception("an event the mapping cannot handle")
+        producer.send_dlq(raw_bytes(raw), "mapping_error", f"{type(exc).__name__}: {exc}", source, headers)
+        return "dlq"
+    try:
+        producer.send(record, headers)
+    except (SerializationError, ValueError, TypeError, OverflowError) as exc:
+        # Only errors about the values. A registry or broker that is down still stops the service.
         producer.send_dlq(raw_bytes(raw), "avro_serialization", str(exc), source, headers)
         return "dlq"
     _lag.record(record["ingested_at"] - record["event_time"], {"source": source})
@@ -114,15 +126,22 @@ def run(source: str, settings: Settings | None = None, replay_file: str | None =
     signal.signal(signal.SIGINT, _stop)
     counts: dict[str, int] = {}
     last_log = time.time()
-    for n, item in enumerate(source_items(source, settings, replay_file), start=1):
+    position = CursorFile(Path(settings.cursor_file)) if source == "live" and settings.cursor_file else None
+    cursor = position.load() if position else None
+    for n, item in enumerate(source_items(source, settings, replay_file, cursor), start=1):
         outcome = process(item, producer, source)
         counts[outcome] = counts.get(outcome, 0) + 1
         _events.add(1, {"source": source, "outcome": outcome})
+        cursor = item[1] or cursor
+        if position and position.due():
+            position.save(cursor, producer)  # stops the service on a delivery error; Compose restarts it
         if time.time() - last_log >= 60:
             log.info("ingest %s: %s", source, counts)
             last_log = time.time()
         if stop["flag"] or (max_events and n >= max_events):
             break
+    if position:
+        position.save(cursor, producer)
     producer.flush()
     if producer.errors:
         log.error("%d delivery errors, first: %s", len(producer.errors), producer.errors[0])

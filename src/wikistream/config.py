@@ -39,6 +39,8 @@ class Settings:
     alertmanager_url: str = field(default_factory=lambda: _env("ALERTMANAGER_URL", "http://localhost:9093"))
     flink_rest_url: str = field(default_factory=lambda: _env("FLINK_REST_URL", "http://localhost:8088"))
     live_url: str = field(default_factory=lambda: _env("WIKIMEDIA_STREAM_URL", LIVE_URL))
+    # Empty: do not keep the live stream position between runs.
+    cursor_file: str = field(default_factory=lambda: _env("INGEST_CURSOR_FILE", ""))
     synthetic_rate: float = field(default_factory=lambda: float(_env("SYNTHETIC_RATE", "40")))
     topics: Topics = field(default_factory=Topics)
 
